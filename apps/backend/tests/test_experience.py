@@ -1,7 +1,8 @@
 """Experience projection and synthetic boundary regressions; no private material."""
 
+from contextlib import asynccontextmanager
 from copy import deepcopy
-from unittest.mock import Mock
+from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
 import pytest
@@ -10,7 +11,12 @@ from test_course_packages import zipped
 from test_learning import documents, synthetic_policy
 
 from norskallstars_backend.course_packages.catalog import PublishedContent
-from norskallstars_backend.course_packages.validation import validate_archive
+from norskallstars_backend.course_packages.validation import (
+    EXPERIENCE_11_SHA256,
+    SEMANTIC_ADDENDUM_101_SHA256,
+    ExperienceBinding,
+    validate_archive,
+)
 from norskallstars_backend.learning.service import Learning, LearningError
 
 
@@ -99,3 +105,38 @@ def test_repeated_media_cannot_amplify_the_lesson_projection(role):
     with pytest.raises(LearningError) as failure:
         Learning(Mock(), Mock()).check_media_budget(content, lesson)
     assert failure.value.status == 413
+
+
+@pytest.mark.parametrize("opted_in", [False, True])
+async def test_lesson_projects_markers_only_for_bound_release(opted_in):
+    docs = documents(experience_payload())
+    lid = "fixture.lesson.signal"
+    blocks = docs[f"lessons/{lid}.json"]["blocks"]
+    blocks[0]["episode_start"] = False
+    blocks[-1].update(content_scope="practice", episode_start=True)
+    release_id = uuid4()
+    digest = "a" * 64
+    binding = ExperienceBinding(digest, EXPERIENCE_11_SHA256, SEMANTIC_ADDENDUM_101_SHA256)
+    content = PublishedContent(
+        release_id,
+        "fixture.course",
+        "1.0.0",
+        docs,
+        binding.accepted_documents(digest) if opted_in else None,
+    )
+
+    @asynccontextmanager
+    async def transaction():
+        yield Mock()
+
+    service = Learning(Mock(transaction=transaction), Mock())
+    service.owned = AsyncMock()
+    service.context = AsyncMock(return_value=(content, None, synthetic_policy(docs)))
+    service.progress = AsyncMock(return_value={})
+    service.available = Mock(return_value=True)
+    view = (await service.lesson(Mock(), uuid4(), lid)).model_dump(mode="json")
+    keys = {"episode_start", "content_scope"}
+    actual = [{k: v for k, v in block.items() if k in keys} for block in view["blocks"]]
+    expected = [{k: v for k, v in block.items() if k in keys} for block in blocks]
+    assert actual == (expected if opted_in else [{} for _ in blocks])
+    assert view["blocks"][0].get("episode_start") is (False if opted_in else None)

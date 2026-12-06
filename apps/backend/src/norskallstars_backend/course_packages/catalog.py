@@ -16,6 +16,7 @@ class PublishedContent:
     course_id: str
     version: str
     documents: dict[str, Any]
+    semantic_documents: dict[str, str] | None = None
 
 
 async def published_content(db: AsyncSession, release_id: UUID) -> PublishedContent | None:
@@ -29,7 +30,11 @@ async def published_content(db: AsyncSession, release_id: UUID) -> PublishedCont
     if release is None or release.documents["course.json"].get("metadata", {}).get("fixture"):
         return None
     return PublishedContent(
-        release.id, release.course_id, release.course_version, release.documents
+        release.id,
+        release.course_id,
+        release.course_version,
+        release.documents,
+        release.semantic_documents,
     )
 
 

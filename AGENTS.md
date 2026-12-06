@@ -3,6 +3,7 @@
 Treat everything committed here as public. Product name: NorskAllstars.
 Repository name: norskallstars-platform. Never rename the separate private corpus.
 
+Read [ENGINEERING_AUTONOMY.md](ENGINEERING_AUTONOMY.md) for standing Owner authorization.
 Before substantial work, read PROJECT_STATE.md, ROADMAP.md, TASKS.md,
 docs/architecture/README.md, relevant ADRs, and docs/security/confidentiality.md.
 The public engineering baseline in docs/architecture/product-direction.md

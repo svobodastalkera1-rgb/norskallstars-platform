@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, StrictBool, model_validator
+from pydantic.json_schema import SkipJsonSchema
 
 from norskallstars_backend.learning.policy import Id, Presentation
 
@@ -143,6 +144,12 @@ class BlockView(LearningDTO):
     alt_text: str | None
     translation_available: bool
     transcript: str | None = None
+    content_scope: Literal["canonical", "practice"] | SkipJsonSchema[None] = Field(
+        default_factory=lambda: None, exclude_if=lambda value: value is None
+    )
+    episode_start: StrictBool | SkipJsonSchema[None] = Field(
+        default_factory=lambda: None, exclude_if=lambda value: value is None
+    )
 
 
 class LessonView(LearningDTO):

@@ -241,6 +241,8 @@ data class LearningBlockView(
     val alt_text: String?,
     val asset_ref: String?,
     val block_id: String,
+    val content_scope: String? = null,
+    val episode_start: Boolean? = null,
     val language: String?,
     val order: Int,
     val text: String?,

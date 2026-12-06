@@ -248,6 +248,18 @@
             "title": "Block Id",
             "type": "string"
           },
+          "content_scope": {
+            "enum": [
+              "canonical",
+              "practice"
+            ],
+            "title": "Content Scope",
+            "type": "string"
+          },
+          "episode_start": {
+            "title": "Episode Start",
+            "type": "boolean"
+          },
           "language": {
             "anyOf": [
               {

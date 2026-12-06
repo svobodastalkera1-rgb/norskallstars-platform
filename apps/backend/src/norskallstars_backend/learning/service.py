@@ -450,6 +450,8 @@ class Learning:
             blocks = [
                 dto.BlockView(
                     transcript=self.block_transcript(content, b),
+                    content_scope=b.get("content_scope") if content.semantic_documents else None,
+                    episode_start=b.get("episode_start") if content.semantic_documents else None,
                     block_id=b["block_id"],
                     type=b["type"],
                     order=b["order"],

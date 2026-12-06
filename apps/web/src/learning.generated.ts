@@ -306,6 +306,13 @@ export interface components {
             asset_ref: string | null;
             /** Block Id */
             block_id: string;
+            /**
+             * Content Scope
+             * @enum {string}
+             */
+            content_scope?: "canonical" | "practice";
+            /** Episode Start */
+            episode_start?: boolean;
             /** Language */
             language: string | null;
             /** Order */
