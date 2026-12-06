@@ -72,6 +72,57 @@ class ValidatedPackage:
     digest: str
 
 
+EXPERIENCE_11_SHA256 = "2280cc8e1c53acc71b6325917384a1be53e8b446028c599ed294c336308769ca"
+SEMANTIC_ADDENDUM_101_SHA256 = "8508be809017c9225a9c4eae300fc63e9728368b8c306c522ff02cf2852ee4e7"
+
+
+@dataclass(frozen=True)
+class ExperienceBinding:
+    archive_sha256: str
+    experience_sha256: str
+    addendum_sha256: str
+
+    def accepted_documents(self, actual_archive_sha256: str) -> dict[str, str]:
+        if (
+            self.archive_sha256 != actual_archive_sha256
+            or self.experience_sha256 != EXPERIENCE_11_SHA256
+            or self.addendum_sha256 != SEMANTIC_ADDENDUM_101_SHA256
+        ):
+            raise BoundaryError("semantic_binding")
+        return {
+            "experience_version": "1.1",
+            "experience_sha256": self.experience_sha256,
+            "addendum_version": "1.0.1",
+            "addendum_sha256": self.addendum_sha256,
+        }
+
+
+def validate_experience_markers(documents: dict[str, dict[str, Any]]) -> None:
+    blocks = {
+        id(block)
+        for name, document in documents.items()
+        if name.startswith("lessons/")
+        for block in document["blocks"]
+    }
+    pending: list[Any] = list(documents.values())
+    while pending:
+        value = pending.pop()
+        if isinstance(value, dict):
+            if "content_scope" in value or "episode_start" in value:
+                if id(value) not in blocks:
+                    raise BoundaryError("semantic_marker_target")
+                if "content_scope" in value and value["content_scope"] not in (
+                    "canonical",
+                    "practice",
+                ):
+                    raise BoundaryError("semantic_scope")
+                if "episode_start" in value and type(value["episode_start"]) is not bool:
+                    raise BoundaryError("semantic_start")
+            pending.extend(value.values())
+        elif isinstance(value, list):
+            pending.extend(value)
+
+
 def schema_registry() -> tuple[dict[str, Any], Registry[Any]]:
     schemas = {
         p.name: parse_json(p.read_bytes())

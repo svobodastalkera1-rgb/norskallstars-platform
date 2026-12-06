@@ -1,11 +1,10 @@
 # First Experience slice — Platform implementation
 
-Current gate (2026-11-09): **BLOCKED_BY_CONTRACT_GAP**. The methodology review
-requires authoritative practice/world scope and episode starts; current approved
-v1 does not define them. The independent [proposal review](semantics-proposal-review-v1.md)
-is **ACCEPT_WITH_MINOR_CORRECTIONS / NOT_APPROVED**. Implementation remains paused
-pending joint semantic approval and separate authorization. Earlier implementation
-readiness below describes the existing bounded v1 baseline, not resolution of this gate.
+Current gate: import-stage implementation is authorized under the
+[joint Experience 1.1 adoption](experience-1.1-platform-adoption.md). Compatible
+delivery, independent runtime acceptance, normative publication review and
+Owner merge approval remain open. The earlier [proposal review](semantics-proposal-review-v1.md)
+records the historical methodology gate.
 
 Owner authorization: 2026-11-03. Scope: Platform-side Web/native online Experience
 using public-safe synthetic data, pending controlled Corpus handoff. No private

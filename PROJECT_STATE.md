@@ -60,11 +60,9 @@ normative precedent for the upcoming Experience redesign.
   Contract-level **READY**. Owner authorized the Platform implementation on
   2026-11-03; the bounded implementation is provided for review in
   [PR #43](https://github.com/svobodastalkera1-rgb/norskallstars-platform/pull/43).
-  Additional methodology gate (2026-11-09): **BLOCKED_BY_CONTRACT_GAP** for
-  authored practice/world scope and episode starts. The public-safe Corpus proposal
-  passed dedicated review intake; [Platform review](docs/experience/semantics-proposal-review-v1.md)
-  recommends **ACCEPT_WITH_MINOR_CORRECTIONS**, not semantic approval.
-  Implementation is paused; approved v1 contracts remain unchanged.
+  The 2026-11-09 [methodology review](docs/experience/semantics-proposal-review-v1.md)
+  led to the jointly agreed Experience 1.1 pair. The staged import checkpoint
+  and remaining delivery gates are below.
   Real Corpus handoff/integrated acceptance remain pending; no private repository
   access is authorized. See [Experience implementation](docs/experience/README.md).
 - RetroCel is an optional future illustration provider/candidate, not a dependency.
@@ -120,6 +118,15 @@ not perpetual assurances of no vulnerabilities or a production-readiness claim.
 Owner review of the documentation/portfolio pass. Before implementation, separately
 authorize the approved Experience integration/slice and verify its controlled public
 inputs. Do not start it, redesign clients or advance the roadmap automatically.
+
+## Experience 1.1 implementation checkpoint
+
+The Owner authorized PR #43 implementation after bilateral agreement on the
+exact Experience 1.1 and Semantic Addendum 1.0.1 pair. The
+[joint adoption record](docs/experience/experience-1.1-platform-adoption.md)
+tracks the import-stage checkpoint and outstanding delivery work. The exact
+documents are in review for normative publication. Legacy bindings remain
+effective, and cross-client conformance, review and real handoff remain open.
 
 ## First Experience Platform slice — current work
 

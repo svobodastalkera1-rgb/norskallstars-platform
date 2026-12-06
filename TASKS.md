@@ -4,12 +4,16 @@ Current facts and acceptance: [PROJECT_STATE](PROJECT_STATE.md).
 Future product scope: [ROADMAP](ROADMAP.md). Completed task snapshots are retained
 in the [dated engineering archive](docs/reviews/engineering-memory-before-android-closure-2026-11-02.md).
 
-## First integrated Experience slice — Platform authorized 2026-11-03
+## Joint Experience 1.1 adoption
 
-- [ ] Resolve the additional **BLOCKED_BY_CONTRACT_GAP** methodology gate:
-  Owner/joint contract review of [scope/start proposal corrections](docs/experience/semantics-proposal-review-v1.md),
-  semantic version/adoption and client compatibility. No implementation resumes
-  before approval and separate authorization; no real Corpus ingestion now.
+- [x] Verify bilateral document and vector bytes and record the joint release pair.
+- [x] Implement the staged import opt-in, atomic marker validation and release binding.
+- [ ] Verify PostgreSQL integration and legacy pinning with synthetic packages.
+- [ ] Implement typed projection, capability enforcement and accessible Web/Android
+  occurrence framing. Verify the shared cross-client and learning behavior vectors.
+- [ ] Complete normative publication and exact-head PR #43 review gates.
+
+## First integrated Experience slice — Platform authorized 2026-11-03
 
 - [x] Verify merged Android #17 and public information architecture #42 on main.
 - [x] Record pre-implementation Experience requirement matrix and scope.
