@@ -84,6 +84,7 @@ def create_app(settings: Settings | None = None, database: Database | None = Non
                 "Authorization",
                 "Content-Type",
                 "X-NorskAllstars-Client",
+                "X-NorskAllstars-Experience",
             ],
         )
     app.add_middleware(RequestBoundary, settings=settings)

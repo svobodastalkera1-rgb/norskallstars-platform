@@ -109,6 +109,7 @@ class ApiTest {
             val request = server.takeRequest()
             assertEquals("Bearer access-one", request.headers["Authorization"])
             assertEquals("android", request.headers["X-NorskAllstars-Client"])
+            assertEquals("experience-1.1", request.headers["X-NorskAllstars-Experience"])
             assertNull(request.headers["Cookie"])
             assertEquals("/api/v1/identity/me", request.url.encodedPath)
         }

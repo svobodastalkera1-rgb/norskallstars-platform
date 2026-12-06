@@ -23,15 +23,25 @@ and digests live on the release alongside its existing archive digest. A null
 binding identifies the legacy path. Bound releases remain staged until compatible
 delivery lands. Synthetic source packages retain their release-ineligible status.
 
-Typed lesson projections now preserve marker presence for bound releases and
-omit both fields on legacy releases. Web and Android transport DTOs match the
-OpenAPI schema. Next enforce compatibility at the resolved release boundary. Cover pinned enrollment, replay, direct lesson, translation and
-media requests, and any cache or response reuse. Keep ownership and authorization
-checks. Return the standard HTTP 409 `client_update_required` response before
-dependent bytes or mutations. Then add ordered Web and Android framing and exercise
-the common delivery and learning-equivalence vectors. Remove the staging restriction
-only with compatible delivery in place. Review exact-head local and hosted evidence,
-device accessibility and normative publication before requesting Owner merge review.
+Typed lesson projections preserve marker presence for bound releases and omit
+both fields on legacy releases. Web and Android advertise
+`X-NorskAllstars-Experience: experience-1.1` from their shared HTTP transports.
+The server checks capability after authentication and resolves the pinned
+release before returning dependent content or changing its learning state.
+Missing, repeated or unrecognized advertisements cannot opt in. Unsupported
+clients receive HTTP 409 `client_update_required` in the standard error
+envelope. Account-level aggregates, catalog and enrollment summary metadata,
+and recording erasure remain available. These paths do not deliver dependent
+lesson content. API responses and client fetches retain the existing no-store
+policy. The clients render localized episode and practice labels in authored
+block order without changing focus, adding motion, or duplicating activities.
+
+The operator still accepts only schema `1.0.0` for explicitly bound imports.
+The binding remains out of band. Marker validation rejects reserved marker
+keys recursively outside authored blocks. Legacy snapshots are exempt.
+Keep bound releases staged pending independent runtime acceptance. Verify
+PostgreSQL, browser and device compatibility, the learning-equivalence
+vectors, and normative publication before requesting Owner merge review.
 Real payload import is a separate pending gate.
 
 ## Local evidence for the import checkpoint
@@ -72,3 +82,21 @@ that boundary, with PostgreSQL and HTTP verification still separate.
 
 No discrepancy was found in the covered R2 fixture checks. The remaining
 vectors need delivery and client implementation plus isolated runtime evidence.
+
+
+## Delivery checkpoint
+
+The R2 inventory was reverified and the exact marked ZIP exercised through the
+application HTTP router. With SQL and authentication stubbed, two capable
+lesson requests succeeded and seven requests lacking capability returned
+HTTP 409 and no-store. Denial covered pinned enrollment detail, direct lesson
+and media, translation, placement, history and replay start. The earlier
+import, retry, legacy and DTO results were reproduced. No discrepancy was
+observed at these boundaries. Restoring a real session, exercising
+PostgreSQL persistence and comparing learner state remain independent
+acceptance tasks.
+
+The prior hosted Backend audit flagged filelock and the Web audit flagged
+cross-spawn and minimatch. Android CodeQL stopped during Kotlin Compose plugin
+resolution before analysis. These findings remain open and checks remain
+mandatory.

@@ -267,6 +267,13 @@ private fun LessonScene(entry: ExperienceItem, model: PlatformModel, media: Nati
     val activity = entry.activity
     Column(Modifier.fillMaxWidth().background(NorthPaper).drawBehind { drawLine(NorthFire, Offset.Zero, Offset(0f, size.height), 2.dp.toPx()) }.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         CompositionLocalProvider(LocalContentColor provides NorthInk) {
+        if (block?.episode_start == true) {
+            Text(t(Msg.episodeBoundary), style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.semantics { heading() })
+        }
+        if (block?.content_scope == "practice") {
+            Text(t(Msg.standalonePractice), style = MaterialTheme.typography.labelLarge)
+        }
         block?.text?.let { Text(it, color = NorthInk, fontFamily = FontFamily.Serif, fontSize = 20.sp, lineHeight = 32.sp) }
         block?.asset_ref?.let { Asset(model.api, media, enrollment.id, lesson.lesson_id, it, block.alt_text ?: "", block.type) }
         block?.transcript?.let { Text(it, color = NorthInk) }

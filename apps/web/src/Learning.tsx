@@ -15,6 +15,24 @@ import type {
   Lesson,
   Placement,
 } from "./types";
+export function OccurrenceFraming({
+  block,
+}: {
+  block: Lesson["blocks"][number];
+}) {
+  const { t } = useLanguage();
+  return (
+    <>
+      {block.episode_start === true && (
+        <h2 className="eyebrow">{t("episodeBoundary")}</h2>
+      )}
+      {block.content_scope === "practice" && (
+        <p className="eyebrow">{t("standalonePractice")}</p>
+      )}
+    </>
+  );
+}
+
 export function Results({
   evaluations,
   labels = {},
@@ -184,6 +202,7 @@ export function LearningLesson({
               }
               key={block?.block_id ?? `activity-${index}`}
             >
+              {block && <OccurrenceFraming block={block} />}
               {block?.text && (
                 <p
                   className="north-prose"

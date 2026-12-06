@@ -124,7 +124,7 @@ inputs. Do not start it, redesign clients or advance the roadmap automatically.
 The Owner authorized PR #43 implementation after bilateral agreement on the
 exact Experience 1.1 and Semantic Addendum 1.0.1 pair. The
 [joint adoption record](docs/experience/experience-1.1-platform-adoption.md)
-tracks the import and typed-projection checkpoints, R2 evidence and delivery work. The exact
+tracks the import, typed projection and compatible-delivery checkpoints and R2 evidence. The exact
 documents are in review for normative publication. Legacy bindings remain
 effective, and cross-client conformance, review and real handoff remain open.
 

@@ -10,7 +10,8 @@ in the [dated engineering archive](docs/reviews/engineering-memory-before-androi
 - [x] Implement the staged import opt-in, atomic marker validation and release binding.
 - [ ] Verify PostgreSQL integration and legacy pinning with synthetic packages.
 - [x] Add presence-aware typed lesson projection and verify the exact R2 fixtures at the importer and DTO boundaries.
-- [ ] Implement capability enforcement and accessible Web/Android occurrence framing. Verify the shared cross-client and learning behavior vectors.
+- [x] Add capability enforcement and accessible occurrence framing to Web and Android.
+- [ ] Verify device and browser accessibility and the shared learning behavior vectors against the bound release.
 - [ ] Complete normative publication and exact-head PR #43 review gates.
 
 ## First integrated Experience slice — Platform authorized 2026-11-03

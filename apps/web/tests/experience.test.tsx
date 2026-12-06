@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { experienceSequence } from "../src/experience";
 import { ProgressOrnament } from "../src/Experience";
-import { Results } from "../src/Learning";
+import { OccurrenceFraming, Results } from "../src/Learning";
 import { Languages } from "../src/i18n";
 import type { Activity, Lesson } from "../src/types";
 
@@ -190,3 +190,41 @@ it.each(["constructor", "__proto__"])(
     ).toBeInTheDocument();
   },
 );
+
+it("frames each marked occurrence and preserves independent reset and scope", () => {
+  const source = [
+    { ...block("absent", 1) },
+    { ...block("false", 2), episode_start: false },
+    {
+      ...block("practice", 3, activity.activity_id),
+      content_scope: "practice" as const,
+      episode_start: true,
+    },
+    block("repeated", 4, activity.activity_id),
+    { ...block("unspecified", 5), episode_start: true },
+  ];
+  const sequence = experienceSequence({ ...lesson, blocks: source });
+  render(
+    <Languages>
+      {sequence.map(
+        ({ block, activity }) =>
+          block && (
+            <div key={block.block_id} data-testid={block.block_id}>
+              <OccurrenceFraming block={block} />
+              {activity?.prompt}
+            </div>
+          ),
+      )}
+    </Languages>,
+  );
+  expect(screen.getAllByRole("heading", { name: "Ny episode" })).toHaveLength(
+    2,
+  );
+  expect(
+    within(screen.getByTestId("practice")).getByText("Frittstående øving"),
+  ).toBeVisible();
+  expect(screen.getByTestId("absent")).toBeEmptyDOMElement();
+  expect(screen.getByTestId("false")).toBeEmptyDOMElement();
+  expect(screen.getByTestId("repeated")).toBeEmptyDOMElement();
+  expect(screen.getAllByText(activity.prompt)).toHaveLength(1);
+});

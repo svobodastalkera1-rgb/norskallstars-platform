@@ -104,4 +104,6 @@
   <string name="text_close_image">Lukk bildet</string>
   <string name="text_zoom_in">Forstørr</string>
   <string name="text_zoom_out">Forminsk</string>
+    <string name="text_episode_boundary">Ny episode</string>
+    <string name="text_standalone_practice">Frittstående øving</string>
 </resources>

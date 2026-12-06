@@ -1,8 +1,8 @@
 # First Experience slice — Platform implementation
 
-Current gate: import-stage implementation is authorized under the
+Current gate: implementation is authorized under the
 [joint Experience 1.1 adoption](experience-1.1-platform-adoption.md). Compatible
-delivery, independent runtime acceptance, normative publication review and
+delivery is implemented for review. Independent runtime acceptance, publication review and
 Owner merge approval remain open. The earlier [proposal review](semantics-proposal-review-v1.md)
 records the historical methodology gate.
 

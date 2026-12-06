@@ -22,6 +22,11 @@ from norskallstars_backend.app import create_app
 from norskallstars_backend.course_packages.archive import BoundaryError
 from norskallstars_backend.course_packages.models import CourseRelease
 from norskallstars_backend.course_packages.service import import_package, publish_release
+from norskallstars_backend.course_packages.validation import (
+    EXPERIENCE_11_SHA256,
+    SEMANTIC_ADDENDUM_101_SHA256,
+    ExperienceBinding,
+)
 from norskallstars_backend.learning.cli import read_policy
 from norskallstars_backend.learning.evaluation import LocalEvaluator
 from norskallstars_backend.learning.models import (
@@ -1155,3 +1160,73 @@ async def test_content_only_reading_cannot_create_or_submit_empty_credit(runtime
     async with service.database.transaction() as db:
         row = await db.get(Attempt, legacy_id)
         assert row.submitted_at is None and row.results is None
+
+
+@pytest.mark.integration
+async def test_bound_release_requires_capability_before_delivery_or_mutation(runtime):
+    service, client, enrollment, policy, files, *_ = runtime
+    lid = "fixture.lesson.signal"
+    path = f"/enrollments/{enrollment['id']}"
+    asset_path = (
+        f"/api/v1/media/enrollments/{enrollment['id']}/lessons/{lid}/assets/fixture.asset.garden"
+    )
+    existing = await start(client, enrollment, lid)
+    release_id = UUID(enrollment["course"]["release_id"])
+    # Simulate the delivery state in this disposable database only. The operator
+    # publication guard for new 1.1 releases remains in effect.
+    async with service.database.transaction() as db:
+        release = await db.get(CourseRelease, release_id)
+        block = release.documents[f"lessons/{lid}.json"]["blocks"][0]
+        block_id = block["block_id"]
+        changed = deepcopy(release.documents)
+        changed[f"lessons/{lid}.json"]["blocks"][0].update(
+            content_scope="practice", episode_start=False
+        )
+        release.documents = changed
+        digest = release.archive_digest
+        release.semantic_documents = ExperienceBinding(
+            digest, EXPERIENCE_11_SHA256, SEMANTIC_ADDENDUM_101_SHA256
+        ).accepted_documents(digest)
+        event_count = await db.scalar(select(func.count()).select_from(LearningEvent))
+        attempt_count = await db.scalar(select(func.count()).select_from(Attempt))
+
+    # Obtain a response with capability first, then use the identical URL without
+    # it to exercise the server boundary independently of cached client state.
+    lesson_path = PREFIX + path + f"/lessons/{lid}"
+    client.headers["X-NorskAllstars-Experience"] = "experience-1.1"
+    result = await client.get(lesson_path)
+    assert result.status_code == 200
+    assert "no-store" in result.headers["cache-control"]
+    assert result.json()["blocks"][0]["episode_start"] is False
+    assert result.json()["blocks"][0]["content_scope"] == "practice"
+    assert "episode_start" not in result.json()["blocks"][1]
+    client.headers.pop("X-NorskAllstars-Experience")
+
+    for result in (
+        await client.get(lesson_path),
+        await client.get(PREFIX + path),
+        await client.get(PREFIX + path + "/placement"),
+        await client.post(PREFIX + path + "/history", json={"limit": 1}),
+        await client.post(
+            PREFIX + path + "/attempts",
+            json={"operation_id": str(uuid4()), "lesson_id": lid, "kind": "practice"},
+        ),
+        await client.post(
+            PREFIX + path + "/translations",
+            json={"operation_id": str(uuid4()), "lesson_id": lid, "block_id": block_id},
+        ),
+        await client.post(
+            PREFIX + "/enrollments", json={"course_id": enrollment["course"]["course_id"]}
+        ),
+        await finish(client, existing, policy, files),
+        await client.get(asset_path),
+    ):
+        assert result.status_code == 409, result.text
+        assert result.json()["error"]["code"] == "client_update_required"
+        assert "no-store" in result.headers["cache-control"]
+
+    async with service.database.transaction() as db:
+        assert await db.scalar(select(func.count()).select_from(LearningEvent)) == event_count
+        assert await db.scalar(select(func.count()).select_from(Attempt)) == attempt_count
+        attempt = await db.get(Attempt, UUID(existing["id"]))
+        assert attempt.submitted_at is None

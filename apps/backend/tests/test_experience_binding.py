@@ -67,19 +67,37 @@ async def test_invalid_late_marker_does_not_enter_write_transaction(markers):
 
 @pytest.mark.parametrize(
     ("target", "error"),
-    [("asset", "component_schema"), ("metadata", "semantic_marker_target")],
+    [
+        ("asset", "component_schema"),
+        ("metadata", "semantic_marker_target"),
+        ("block_child", "semantic_marker_target"),
+    ],
 )
 async def test_global_marker_does_not_enter_write_transaction(target, error):
     data = payload()
 
     def mark(doc):
-        record = doc["assets"][0] if target == "asset" else doc["metadata"]
-        record["content_scope"] = "canonical"
+        if target == "block_child":
+            doc["blocks"][0]["extra_context"] = {"content_scope": "canonical"}
+        else:
+            record = doc["assets"][0] if target == "asset" else doc["metadata"]
+            record["content_scope"] = "canonical"
 
-    mutate(data, "course.json", mark)
+    mutate(data, LESSON if target == "block_child" else "course.json", mark)
     raw = zipped(data)
     database, storage = Mock(), Mock()
     with pytest.raises(BoundaryError, match=error):
+        await import_package(database, storage, raw, experience_binding=binding(raw), **OPERATOR)
+    database.transaction.assert_not_called()
+    assert not storage.mock_calls
+
+
+async def test_joint_binding_requires_exact_structural_schema_version():
+    data = marked_package("presence")
+    mutate(data, "manifest.json", lambda doc: doc.update(schema_version="1.0.1"))
+    raw = zipped(data)
+    database, storage = Mock(), Mock()
+    with pytest.raises(BoundaryError, match="unsupported_schema"):
         await import_package(database, storage, raw, experience_binding=binding(raw), **OPERATOR)
     database.transaction.assert_not_called()
     assert not storage.mock_calls

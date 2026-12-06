@@ -68,6 +68,8 @@ enum class Msg(val resource: Int) {
     timeNote(R.string.text_time_note),
     noScores(R.string.text_no_scores),
     replayNote(R.string.text_replay_note),
+    episodeBoundary(R.string.text_episode_boundary),
+    standalonePractice(R.string.text_standalone_practice),
     mastery(R.string.text_mastery),
     unknown(R.string.text_unknown),
     yes(R.string.text_yes),
