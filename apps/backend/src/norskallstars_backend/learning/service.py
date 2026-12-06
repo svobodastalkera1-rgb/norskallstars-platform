@@ -15,6 +15,7 @@ from norskallstars_backend.course_packages.catalog import (
     published_content,
     published_summary,
 )
+from norskallstars_backend.course_packages.models import CourseRelease
 from norskallstars_backend.course_packages.service import actor_valid
 from norskallstars_backend.database import Database
 from norskallstars_backend.identity.service import Identity, Principal, now
@@ -80,6 +81,9 @@ async def select_learning_release(
         content = await published_content(db, release_id)
         if content is None:
             raise LearningError(409, "release_unavailable")
+        for name, lesson in content.documents.items():
+            if name.startswith("lessons/"):
+                Learning.check_media_budget(content, lesson)
         try:
             validate_policy(policy, content.documents)
         except ValueError:
@@ -146,13 +150,35 @@ class Learning:
             raise LearningError()
         return enrollment
 
+    @staticmethod
+    def require_compatible(content: PublishedContent, principal: Principal) -> None:
+        if content.semantic_documents and not principal.experience_11:
+            raise LearningError(409, "client_update_required")
+
+    async def require_release_capability(
+        self, db: AsyncSession, enrollment_id: UUID, principal: Principal
+    ) -> None:
+        if principal.experience_11:
+            return
+        bound = await db.scalar(
+            select(CourseRelease.id)
+            .join(Enrollment, Enrollment.release_id == CourseRelease.id)
+            .where(
+                Enrollment.id == enrollment_id,
+                CourseRelease.semantic_documents.is_not(None),
+            )
+        )
+        if bound is not None:
+            raise LearningError(409, "client_update_required")
+
     async def context(
-        self, db: AsyncSession, enrollment: Enrollment
+        self, db: AsyncSession, enrollment: Enrollment, principal: Principal
     ) -> tuple[PublishedContent, RuleSet, LearningPolicy]:
         content = await published_content(db, enrollment.release_id)
         rules = await db.get(RuleSet, enrollment.policy_id)
         if content is None or rules is None:
             raise LearningError(409, "release_unavailable")
+        self.require_compatible(content, principal)
         return content, rules, LearningPolicy.model_validate(rules.document)
 
     async def catalog(self, principal: Principal) -> list[dto.CourseView]:
@@ -192,8 +218,12 @@ class Learning:
             )
             if existing is None:
                 selection = await db.get(CourseSelection, course_id, with_for_update=True)
-                if selection is None or await published_content(db, selection.release_id) is None:
+                if selection is None:
                     raise LearningError()
+                content = await published_content(db, selection.release_id)
+                if content is None:
+                    raise LearningError()
+                self.require_compatible(content, principal)
                 count = await db.scalar(
                     select(func.count())
                     .select_from(Enrollment)
@@ -210,7 +240,7 @@ class Learning:
                 )
                 db.add(existing)
                 await db.flush()
-            return await self.enrollment_view(db, existing)
+            return await self.enrollment_view(db, existing, principal)
 
     async def enrollments(self, principal: Principal) -> list[dto.EnrollmentSummary]:
         async with self.database.transaction() as db:
@@ -269,8 +299,10 @@ class Learning:
                 return False
         return False
 
-    async def enrollment_view(self, db: AsyncSession, enrollment: Enrollment) -> dto.EnrollmentView:
-        content, rules, policy = await self.context(db, enrollment)
+    async def enrollment_view(
+        self, db: AsyncSession, enrollment: Enrollment, principal: Principal
+    ) -> dto.EnrollmentView:
+        content, rules, policy = await self.context(db, enrollment, principal)
         progress = await self.progress(db, enrollment)
         views = []
         for lesson in ordered_lessons(content):
@@ -347,7 +379,9 @@ class Learning:
 
     async def view(self, principal: Principal, enrollment_id: UUID) -> dto.EnrollmentView:
         async with self.database.transaction() as db:
-            return await self.enrollment_view(db, await self.owned(db, principal, enrollment_id))
+            return await self.enrollment_view(
+                db, await self.owned(db, principal, enrollment_id), principal
+            )
 
     def lesson_document(self, content: PublishedContent, lid: str) -> dict[str, Any]:
         lesson = content.documents.get(f"lessons/{lid}.json")
@@ -355,13 +389,73 @@ class Learning:
             raise LearningError()
         return lesson
 
+    @staticmethod
+    def media_reference(content: PublishedContent, aid: str) -> dto.MediaReferenceView:
+        # Published immutable content only. Never project arbitrary asset metadata.
+        assets = content.documents["course.json"]["assets"]
+        matches = [a for a in assets if a["asset_id"] == aid]
+        if len(matches) != 1:
+            raise LearningError()
+        asset = matches[0]
+        return dto.MediaReferenceView(
+            asset_id=aid,
+            type=asset["type"],
+            alt_text=asset["alt_text"],
+            transcript=asset.get("transcript"),
+        )
+
+    @staticmethod
+    def block_transcript(content: PublishedContent, block: dict[str, Any]) -> str | None:
+        if "transcript" in block:
+            return cast(str | None, block["transcript"])
+        reference = block.get("asset_ref")
+        if block["type"] == "audio" and isinstance(reference, str):
+            # This is the exact declared audio asset's approved transcript, not
+            # speaker notes, a neighboring block or an inferred speech role.
+            return Learning.media_reference(content, reference).transcript
+        return None
+
+    @staticmethod
+    def check_media_budget(content: PublishedContent, lesson: dict[str, Any]) -> None:
+        # Bound repeated references before constructing/serializing a response.
+        # Ingestion string/node limits alone do not bound projection expansion.
+        maximum = 512 << 10
+        total = 0
+        sizes: dict[str, int] = {}
+        for block in lesson["blocks"]:
+            transcript = Learning.block_transcript(content, block)
+            if transcript is not None:
+                total += len(json.dumps(transcript, ensure_ascii=True))
+                if total > maximum:
+                    raise LearningError(413, "content_unavailable")
+        for aid in lesson["activity_refs"]:
+            for reference in content.documents[f"activities/{aid}.json"].get("stimulus_refs", []):
+                if reference not in sizes:
+                    view = Learning.media_reference(content, reference)
+                    sizes[reference] = len(
+                        json.dumps(view.model_dump(mode="json"), ensure_ascii=True)
+                    )
+                total += sizes[reference]
+                if total > maximum:
+                    raise LearningError(413, "content_unavailable")
+
     def activity_view(
-        self, content: PublishedContent, policy: LearningPolicy, aid: str
+        self,
+        content: PublishedContent,
+        policy: LearningPolicy,
+        aid: str,
+        *,
+        include_media: bool = False,
     ) -> dto.ActivityView:
         activity = content.documents[f"activities/{aid}.json"]
         rule = policy.activities[aid]
         return dto.ActivityView(
             activity_id=aid,
+            stimuli=[
+                self.media_reference(content, ref) for ref in activity.get("stimulus_refs", [])
+            ]
+            if include_media
+            else [],
             presentation=rule.presentation,
             type=activity["type"],
             response_mode=activity["response_mode"],
@@ -376,15 +470,19 @@ class Learning:
     async def lesson(self, principal: Principal, enrollment_id: UUID, lid: str) -> dto.LessonView:
         async with self.database.transaction() as db:
             enrollment = await self.owned(db, principal, enrollment_id)
-            content, _, policy = await self.context(db, enrollment)
+            content, _, policy = await self.context(db, enrollment, principal)
             lesson = self.lesson_document(content, lid)
             if (
                 not self.available(content, await self.progress(db, enrollment), lid)
                 and enrollment.recommended_lesson_id != lid
             ):
                 raise LearningError(409, "lesson_locked")
+            self.check_media_budget(content, lesson)
             blocks = [
                 dto.BlockView(
+                    transcript=self.block_transcript(content, b),
+                    content_scope=b.get("content_scope") if content.semantic_documents else None,
+                    episode_start=b.get("episode_start") if content.semantic_documents else None,
                     block_id=b["block_id"],
                     type=b["type"],
                     order=b["order"],
@@ -403,7 +501,8 @@ class Learning:
                 title=lesson["title"],
                 blocks=blocks,
                 activities=[
-                    self.activity_view(content, policy, aid) for aid in lesson["activity_refs"]
+                    self.activity_view(content, policy, aid, include_media=True)
+                    for aid in lesson["activity_refs"]
                 ],
             )
 
@@ -432,7 +531,7 @@ class Learning:
     ) -> dto.AttemptView:
         async with self.database.transaction() as db:
             enrollment = await self.owned(db, principal, enrollment_id)
-            content, rules, policy = await self.context(db, enrollment)
+            content, rules, policy = await self.context(db, enrollment, principal)
             lesson = self.lesson_document(content, data.lesson_id)
             existing = await db.scalar(
                 select(Attempt).where(
@@ -456,6 +555,8 @@ class Learning:
                 and enrollment.recommended_lesson_id != data.lesson_id
             ):
                 raise LearningError(409, "lesson_locked")
+            if not lesson["activity_refs"]:
+                raise LearningError(409, "content_only")
             open_count = await db.scalar(
                 select(func.count())
                 .select_from(Attempt)
@@ -558,13 +659,15 @@ class Learning:
             if attempt is None:
                 raise LearningError()
             enrollment = await self.owned(db, principal, attempt.enrollment_id)
-            content, rules, policy = await self.context(db, enrollment)
+            content, rules, policy = await self.context(db, enrollment, principal)
             digest = request_digest(data)
             if attempt.submitted_at:
                 if attempt.request_digest != digest:
                     raise LearningError(409, "operation_conflict")
                 return self.attempt_view(attempt, rules)
             lesson = self.lesson_document(content, attempt.lesson_id)
+            if not lesson["activity_refs"]:
+                raise LearningError(409, "content_only")
             rule = policy.lessons[attempt.lesson_id]
             evaluated = self.evaluations(
                 content, policy, data, set(lesson["activity_refs"]), set(rule.required_activities)
@@ -644,7 +747,7 @@ class Learning:
     ) -> dto.HistoryView:
         async with self.database.transaction() as db:
             enrollment = await self.owned(db, principal, enrollment_id)
-            _, rules, _ = await self.context(db, enrollment)
+            _, rules, _ = await self.context(db, enrollment, principal)
             query = select(Attempt).where(Attempt.enrollment_id == enrollment.id)
             if data.before:
                 cursor = await db.scalar(
@@ -672,7 +775,7 @@ class Learning:
     async def review(self, principal: Principal, enrollment_id: UUID) -> list[dto.ReviewView]:
         async with self.database.transaction() as db:
             enrollment = await self.owned(db, principal, enrollment_id)
-            await self.context(db, enrollment)
+            await self.context(db, enrollment, principal)
             rows = (
                 await db.scalars(
                     select(LessonProgress)
@@ -693,7 +796,7 @@ class Learning:
     async def assessment(self, principal: Principal, enrollment_id: UUID) -> dict[str, Any]:
         async with self.database.transaction() as db:
             enrollment = await self.owned(db, principal, enrollment_id)
-            content, rules, policy = await self.context(db, enrollment)
+            content, rules, policy = await self.context(db, enrollment, principal)
             if policy.placement is None:
                 raise LearningError()
             return {
@@ -711,7 +814,7 @@ class Learning:
     ) -> dto.PlacementView:
         async with self.database.transaction() as db:
             enrollment = await self.owned(db, principal, enrollment_id)
-            content, rules, policy = await self.context(db, enrollment)
+            content, rules, policy = await self.context(db, enrollment, principal)
             if policy.placement is None:
                 raise LearningError()
             existing = await db.scalar(
@@ -760,6 +863,7 @@ class Learning:
     ) -> dto.EnrollmentView:
         async with self.database.transaction() as db:
             enrollment = await self.owned(db, principal, enrollment_id)
+            await self.context(db, enrollment, principal)
             result = await db.scalar(
                 select(PlacementResult).where(
                     PlacementResult.id == placement_id,
@@ -785,14 +889,14 @@ class Learning:
                         "placement_accepted",
                         result.recommended_lesson_id,
                     )
-            return await self.enrollment_view(db, enrollment)
+            return await self.enrollment_view(db, enrollment, principal)
 
     async def translate(
         self, principal: Principal, enrollment_id: UUID, data: dto.TranslationInput
     ) -> dto.TranslationView:
         async with self.database.transaction() as db:
             enrollment = await self.owned(db, principal, enrollment_id)
-            content, _, _ = await self.context(db, enrollment)
+            content, _, _ = await self.context(db, enrollment, principal)
             lesson = self.lesson_document(content, data.lesson_id)
             if (
                 not self.available(content, await self.progress(db, enrollment), data.lesson_id)
@@ -837,6 +941,7 @@ class Learning:
             )
             if attempt is None:
                 raise LearningError()
+            await self.require_release_capability(db, attempt.enrollment_id, principal)
             previous = attempt.engagement_sequence or 0
             if sequence <= previous:
                 return {"active_seconds": attempt.active_seconds or 0, "sequence": previous}

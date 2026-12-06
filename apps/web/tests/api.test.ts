@@ -22,6 +22,7 @@ describe("memory bearer session boundary", () => {
     expect(transport.mock.calls[0][1]?.credentials).toBe("omit");
     expect(transport.mock.calls[0][1]?.headers).toMatchObject({
       Authorization: "Bearer synthetic-access",
+      "X-NorskAllstars-Experience": "experience-1.1",
     });
     await expect(
       api.request("/api/v1/identity/me?token=synthetic"),

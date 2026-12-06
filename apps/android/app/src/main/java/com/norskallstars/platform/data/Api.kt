@@ -86,6 +86,7 @@ class Api(
             })
             val request = Request.Builder().url(origin + path)
                 .header("X-NorskAllstars-Client", "android")
+                .header("X-NorskAllstars-Experience", "experience-1.1")
                 .header("Cache-Control", "no-store")
             if (token != null) request.header("Authorization", "Bearer $token")
             val payload = body ?: if (method == "POST" || method == "PATCH") "{}" else null

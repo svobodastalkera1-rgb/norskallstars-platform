@@ -109,6 +109,7 @@ class ApiTest {
             val request = server.takeRequest()
             assertEquals("Bearer access-one", request.headers["Authorization"])
             assertEquals("android", request.headers["X-NorskAllstars-Client"])
+            assertEquals("experience-1.1", request.headers["X-NorskAllstars-Experience"])
             assertNull(request.headers["Cookie"])
             assertEquals("/api/v1/identity/me", request.url.encodedPath)
         }
@@ -227,8 +228,8 @@ class ApiTest {
     }
 
     @Test fun inputPresentationFailsClosedAndDoesNotGrade() {
-        val basic = LearningActivityView("synthetic", emptyList(), "deterministic", null,
-            "Synthetic prompt", "text", null, "short_answer")
+        val basic = LearningActivityView(activity_id = "synthetic", choices = emptyList(), evaluation_type = "deterministic", presentation = null,
+            prompt = "Synthetic prompt", response_mode = "text", rubric = null, type = "short_answer")
         assertEquals("text", presentationKind(basic))
         assertNull(presentationKind(basic.copy(response_mode = "pairs", type = "matching")))
         assertNull(presentationKind(basic.copy(presentation = LearningPresentation(null, "unsupported-future-kind", emptyList()))))

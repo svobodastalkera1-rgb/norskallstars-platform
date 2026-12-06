@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, StrictBool, model_validator
+from pydantic.json_schema import SkipJsonSchema
 
 from norskallstars_backend.learning.policy import Id, Presentation
 
@@ -113,6 +114,13 @@ class EnrollmentView(LearningDTO):
     placement_available: bool
 
 
+class MediaReferenceView(LearningDTO):
+    asset_id: str
+    type: Literal["image", "audio"]
+    alt_text: str
+    transcript: str | None = None
+
+
 class ActivityView(LearningDTO):
     presentation: Presentation | None = None
     activity_id: str
@@ -122,6 +130,7 @@ class ActivityView(LearningDTO):
     prompt: str
     choices: list[str]
     rubric: list[str] | None
+    stimuli: list[MediaReferenceView] = Field(default_factory=list)
 
 
 class BlockView(LearningDTO):
@@ -134,6 +143,13 @@ class BlockView(LearningDTO):
     activity_ref: str | None
     alt_text: str | None
     translation_available: bool
+    transcript: str | None = None
+    content_scope: Literal["canonical", "practice"] | SkipJsonSchema[None] = Field(
+        default_factory=lambda: None, exclude_if=lambda value: value is None
+    )
+    episode_start: StrictBool | SkipJsonSchema[None] = Field(
+        default_factory=lambda: None, exclude_if=lambda value: value is None
+    )
 
 
 class LessonView(LearningDTO):

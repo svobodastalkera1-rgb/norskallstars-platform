@@ -68,6 +68,8 @@ enum class Msg(val resource: Int) {
     timeNote(R.string.text_time_note),
     noScores(R.string.text_no_scores),
     replayNote(R.string.text_replay_note),
+    episodeBoundary(R.string.text_episode_boundary),
+    standalonePractice(R.string.text_standalone_practice),
     mastery(R.string.text_mastery),
     unknown(R.string.text_unknown),
     yes(R.string.text_yes),
@@ -103,7 +105,11 @@ enum class Msg(val resource: Int) {
     playAudio(R.string.text_play_audio),
     playRecording(R.string.text_play_recording),
     stopAudio(R.string.text_stop_audio),
-    courseImage(R.string.text_course_image);
+    courseImage(R.string.text_course_image),
+    inspectImage(R.string.text_inspect_image),
+    closeImage(R.string.text_close_image),
+    zoomIn(R.string.text_zoom_in),
+    zoomOut(R.string.text_zoom_out);
 }
 
 val LocalStrings = staticCompositionLocalOf<(Msg) -> String> { error("Missing strings") }
