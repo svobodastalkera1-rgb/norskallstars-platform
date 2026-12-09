@@ -1230,3 +1230,112 @@ async def test_bound_release_requires_capability_before_delivery_or_mutation(run
         assert await db.scalar(select(func.count()).select_from(Attempt)) == attempt_count
         attempt = await db.get(Attempt, UUID(existing["id"]))
         assert attempt.submitted_at is None
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("runtime", ["experience"], indirect=True)
+async def test_marked_release_learning_matches_legacy_pin(runtime):
+    from experience_fixture import mark_synthetic_occurrences
+
+    service, client, legacy, policy, files, storage, session, password = runtime
+    lid = "fixture.lesson.signal"
+    reading = "synthetic.experience.reading"
+    marked = deepcopy(files)
+    mutate(marked, "course.json", lambda d: d.update(version="2.0.0"))
+    mutate(
+        marked, "manifest.json", lambda d: d.update(course_version="2.0.0", content_version="2.0.0")
+    )
+    mutate(marked, f"lessons/{lid}.json", mark_synthetic_occurrences)
+    archive = zipped(marked)
+    rid = await import_package(
+        service.database, storage, archive, actor="synthetic-test", approval="synthetic-only"
+    )
+    await publish_release(
+        service.database, rid, actor="synthetic-test", approval="synthetic-only", storage=storage
+    )
+    async with service.database.transaction() as db:
+        release = await db.get(CourseRelease, rid)
+        release.semantic_documents = ExperienceBinding(
+            hashlib.sha256(archive).hexdigest(), EXPERIENCE_11_SHA256, SEMANTIC_ADDENDUM_101_SHA256
+        ).accepted_documents(release.archive_digest)
+    await select_learning_release(
+        service.database, rid, policy, actor="synthetic-test", approval="synthetic-only"
+    )
+
+    async def evidence(enrollment, package, expect_marked):
+        path = PREFIX + f"/enrollments/{enrollment['id']}"
+        lesson = await client.get(path + f"/lessons/{lid}")
+        assert lesson.status_code == 200
+        assert any("episode_start" in block for block in lesson.json()["blocks"]) is expect_marked
+        placement = await client.post(
+            path + "/placement",
+            json={
+                **submission(policy, documents(package), lid),
+                "operation_id": str(uuid4()),
+            },
+        )
+        assert placement.status_code == 200
+        result = placement.json()
+        accepted = await client.post(path + f"/placement/{result['id']}/accept", json={})
+        assert accepted.status_code == 200
+        assert all(p["completion"] == "not_started" for p in accepted.json()["progress"])
+
+        outcomes = []
+        for lesson_id, kind, correct in (
+            (lid, "canonical", True),
+            (lid, "practice", False),
+            ("fixture.lesson.pattern", "canonical", True),
+        ):
+            attempt = await start(client, enrollment, lid=lesson_id, kind=kind)
+            response = await finish(client, attempt, policy, package, correct=correct)
+            assert response.status_code == 200
+            outcomes.append(
+                {k: response.json()[k] for k in ("kind", "completion_credit", "evaluations")}
+            )
+        assert [outcome["completion_credit"] for outcome in outcomes] == [True, False, True]
+        assert (await client.get(path + f"/lessons/{reading}")).status_code == 200
+        refused = await client.post(
+            path + "/attempts",
+            json={"operation_id": str(uuid4()), "lesson_id": reading, "kind": "canonical"},
+        )
+        assert refused.status_code == 409 and refused.json()["error"]["code"] == "content_only"
+        state = (await client.get(path)).json()
+        async with service.database.transaction() as db:
+            eid = UUID(enrollment["id"])
+            attempts = await db.scalar(
+                select(func.count()).select_from(Attempt).where(Attempt.enrollment_id == eid)
+            )
+            kinds = (
+                await db.scalars(
+                    select(LearningEvent.kind).where(LearningEvent.enrollment_id == eid)
+                )
+            ).all()
+        assert attempts == 3
+        return (
+            result["score"],
+            result["recommended_lesson_id"],
+            outcomes,
+            [
+                {key: p[key] for key in ("lesson_id", "completion", "available", "mastery")}
+                for p in state["progress"]
+            ],
+            state["concepts"],
+            sorted(kinds),
+        )
+
+    legacy_evidence = await evidence(legacy, files, False)
+    other = await verified(service.identity, client, password, "marked-learner@example.com")
+    client.headers.update(bearer(other))
+    client.headers["X-NorskAllstars-Experience"] = "experience-1.1"
+    result = await client.post(
+        PREFIX + "/enrollments", json={"course_id": legacy["course"]["course_id"]}
+    )
+    assert result.status_code == 200
+    current = result.json()
+    assert current["course"]["release_id"] == str(rid) != legacy["course"]["release_id"]
+    assert await evidence(current, marked, True) == legacy_evidence
+    client.headers.pop("X-NorskAllstars-Experience")
+    client.headers.update(bearer(session))
+    assert (await client.get(PREFIX + f"/enrollments/{legacy['id']}")).json()["course"] == legacy[
+        "course"
+    ]

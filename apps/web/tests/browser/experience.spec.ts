@@ -24,8 +24,46 @@ test("synthetic Experience: contextual media, inspection, authored order and sem
   ).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await reviewEvidence(page, info, "journey");
+  const lessonRequest = page.waitForRequest(
+    /\/api\/v1\/learning\/enrollments\/[^/]+\/lessons\//,
+  );
+  const imageRequest = page.waitForRequest(
+    /\/api\/v1\/media\/enrollments\/[^/]+\/lessons\/[^/]+\/assets\/fixture\.asset\.garden$/,
+  );
   await page.getByRole("button", { name: "Fortsett", exact: true }).click();
   await expect(page.locator(".lesson-image")).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "Ny episode" })).toHaveCount(
+    2,
+  );
+  await expect(
+    page.getByText("Frittstående øving", { exact: true }),
+  ).toHaveCount(1);
+
+  // Exercise the same URLs through the actual browser after capable delivery.
+  // Keep the synthetic bearer local to the test and report only status/code.
+  for (const request of await Promise.all([lessonRequest, imageRequest])) {
+    const response = await request.response();
+    expect(response?.ok()).toBe(true);
+    expect(response?.headers()["cache-control"]).toContain("no-store");
+    const authorization = await request.headerValue("authorization");
+    if (authorization === null) throw new Error("Missing synthetic bearer");
+    const result = await page.evaluate(
+      async ({ url, authorization }) => {
+        const response = await fetch(url, { headers: { authorization } });
+        return {
+          status: response.status,
+          code: response.ok ? null : (await response.json()).error?.code,
+          cache: response.headers.get("cache-control"),
+        };
+      },
+      { url: request.url(), authorization },
+    );
+    expect(result).toEqual({
+      status: 409,
+      code: "client_update_required",
+      cache: expect.stringContaining("no-store"),
+    });
+  }
   const inspect = page
     .getByRole("button", { name: "Se bildet større", exact: true })
     .first();

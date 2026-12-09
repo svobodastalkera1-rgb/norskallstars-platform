@@ -158,3 +158,21 @@ def experience_payload():
     }
     files["manifest.json"] = json.dumps(manifest).encode()
     return files
+
+
+def mark_synthetic_occurrences(lesson):
+    blocks = lesson["blocks"]
+    blocks[0]["episode_start"] = False
+    next(block for block in blocks if block["type"] == "image").update(
+        content_scope="practice", episode_start=True
+    )
+    activity = next(block for block in blocks if block["type"] == "activity")
+    activity["episode_start"] = True
+    blocks.append(
+        {
+            **activity,
+            "block_id": "synthetic.repeat",
+            "order": max(block["order"] for block in blocks) + 1,
+            "episode_start": False,
+        }
+    )

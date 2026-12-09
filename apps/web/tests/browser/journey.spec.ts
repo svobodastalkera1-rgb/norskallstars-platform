@@ -112,6 +112,12 @@ test("real backend identity, pinned enrollment, placement, history and logout", 
     await expect(
       page.getByText("Øving endrer ikke tidligere fullføring."),
     ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Ny episode" })).toHaveCount(
+      2,
+    );
+    await expect(
+      page.getByText("Frittstående øving", { exact: true }),
+    ).toHaveCount(1);
     await expect(page.locator("audio")).toBeVisible();
     const start = page.getByRole("button", { name: "Begynn", exact: true });
     const before = await start.boundingBox();

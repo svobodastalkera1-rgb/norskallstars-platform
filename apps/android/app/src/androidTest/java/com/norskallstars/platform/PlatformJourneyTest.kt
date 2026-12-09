@@ -115,6 +115,11 @@ class PlatformJourneyTest {
         click("Continue")
         waitFor(scenario.getValue("lesson_title").jsonPrimitive.content)
         val initialLesson = probe("initial lesson") { api.get<LearningLessonView>("/api/v1/learning/enrollments/${part(enrollment.id)}/lessons/${part(advisory.progress.first { it.available }.lesson_id)}") }
+        assertEquals(2, initialLesson.blocks.count { it.episode_start == true })
+        assertEquals(false, initialLesson.blocks.first().episode_start)
+        assertTrue(initialLesson.blocks.any { it.episode_start == null })
+        waitFor("New episode")
+        waitFor("Standalone practice")
         val image = initialLesson.blocks.first { it.type == "image" && it.alt_text != null }
         val description = checkNotNull(image.alt_text)
         rule.waitUntil(30000) {
@@ -151,6 +156,8 @@ class PlatformJourneyTest {
         // Replay the completed unit with the wrong choice; canonical credit survives.
         click("Practise again")
         waitFor("Practice does not change previous completion.")
+        waitFor("New episode")
+        waitFor("Standalone practice")
         click("Start"); waitFor("Submit answers")
         click(scenario.getValue("alternative_choice").jsonPrimitive.content)
         lesson.activities.forEach { acknowledge(it.activity_id) }
