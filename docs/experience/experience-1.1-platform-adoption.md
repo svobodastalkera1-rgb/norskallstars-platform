@@ -100,3 +100,15 @@ The prior hosted Backend audit flagged filelock and the Web audit flagged
 cross-spawn and minimatch. Android CodeQL stopped during Kotlin Compose plugin
 resolution before analysis. These findings remain open and checks remain
 mandatory.
+
+## PR 43 dependency follow-up, 2026-12-17
+
+The branch retains the delivery regressions from 85df8a5 and the light scene
+contrast adjustment from 6b7ca8c. Local strict backend and low-threshold Web
+audits passed with refreshed locks. Web contract regeneration produced no
+tracked changes. The Web build, 35 unit tests, four tooling tests and 23
+database-independent Experience checks passed. Five database-backed cases
+were outside that targeted run. On 4464416 one Android CodeQL job passed and
+one failed resolving the Compose marker. Maven Central served the pinned
+2.4.20 marker. Preserve the plugin and require fresh hosted analysis,
+browser and device results and Owner review before merge.
