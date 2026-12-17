@@ -38,21 +38,21 @@
     "prettier": "3.8.1",
     "typescript": "5.9.3",
     "typescript-eslint": "8.71.1",
-    "vite": "8.3.3",
+    "vite": "8.3.7",
     "vitest": "5.0.3"
   },
   "overrides": {
     "eslint": {
-      "minimatch": "^11.0.1"
+      "minimatch": "^11.0.8"
     },
     "@eslint/config-array": {
-      "minimatch": "^11.0.1"
+      "minimatch": "^11.0.8"
     },
     "@typescript-eslint/typescript-estree": {
-      "minimatch": "^11.0.1"
+      "minimatch": "^11.0.8"
     },
     "@redocly/openapi-core": {
-      "minimatch": "^11.0.1"
+      "minimatch": "^11.0.8"
     }
   }
 }

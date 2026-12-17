@@ -1,20 +1,29 @@
 """Create only synthetic browser-test data in a guarded isolated test database."""
 
 import asyncio
+import hashlib
 import json
 import os
 import secrets
 from pathlib import Path
 
 import httpx2
+from experience_fixture import experience_payload, mark_synthetic_occurrences
 from sqlalchemy import text
-from test_course_packages import payload, zipped
+from test_course_packages import mutate, zipped
 from test_identity import verified
 from test_learning import documents, eligible, synthetic_policy
 
 from norskallstars_backend.app import create_app
 from norskallstars_backend.config import Environment, load_settings
+from norskallstars_backend.course_packages.models import CourseRelease
 from norskallstars_backend.course_packages.service import import_package, publish_release
+from norskallstars_backend.course_packages.validation import (
+    EXPERIENCE_11_SHA256,
+    SEMANTIC_ADDENDUM_101_SHA256,
+    ExperienceBinding,
+    validate_experience_markers,
+)
 from norskallstars_backend.database import Database
 from norskallstars_backend.learning.policy import Presentation, ResponseOption, validate_policy
 from norskallstars_backend.learning.service import select_learning_release
@@ -24,7 +33,7 @@ from norskallstars_backend.storage import create_storage
 def browser_policy(docs):
     """Explicit binding for the approved synthetic fixture, never runtime inference."""
     policy = synthetic_policy(docs)
-    policy.policy_version = "synthetic-browser-policy-2"
+    policy.policy_version = "synthetic-browser-policy-3-experience"
     policy.activities["fixture.activity.match"].presentation = Presentation(
         kind="matching",
         fields=["yellow square", "blue circle"],
@@ -58,8 +67,10 @@ async def main(client_name="browser"):
         storage = create_storage(settings)
         if storage is None:
             raise RuntimeError("Explicit synthetic local storage required")
-        files = payload()
+        files = experience_payload()
+        mutate(files, "lessons/fixture.lesson.signal.json", mark_synthetic_occurrences)
         docs = documents(files)
+        validate_experience_markers(docs)
         policy = browser_policy(docs)
         first_chapter = docs["course.json"]["chapters"][0]
         first_lesson = docs[f"chapters/{first_chapter}.json"]["lesson_refs"][0]
@@ -67,6 +78,7 @@ async def main(client_name="browser"):
         activity = docs[f"activities/{lesson['activity_refs'][0]}.json"]
         scenario = {
             "lesson_title": lesson["title"],
+            "reading_title": "Synthetic continuous reading",
             "correct_choice": activity["accepted_answers"][0],
             "alternative_choice": next(
                 choice
@@ -74,16 +86,26 @@ async def main(client_name="browser"):
                 if choice not in activity["accepted_answers"]
             ),
         }
+        archive = zipped(eligible(files))
         rid = await import_package(
             database,
             storage,
-            zipped(eligible(files)),
+            archive,
             actor="synthetic-browser",
             approval="synthetic-only",
         )
         await publish_release(
             database, rid, actor="synthetic-browser", approval="synthetic-only", storage=storage
         )
+        # This database was reset above and contains only the synthetic derivative.
+        # Emulate bound delivery for browser/device tests before any enrollment is
+        # created, while the production operator publication gate stays closed.
+        async with database.transaction() as db:
+            release = await db.get(CourseRelease, rid)
+            digest = hashlib.sha256(archive).hexdigest()
+            release.semantic_documents = ExperienceBinding(
+                digest, EXPERIENCE_11_SHA256, SEMANTIC_ADDENDUM_101_SHA256
+            ).accepted_documents(release.archive_digest)
         await select_learning_release(
             database, rid, policy, actor="synthetic-browser", approval="synthetic-only"
         )
@@ -97,7 +119,7 @@ async def main(client_name="browser"):
             for browser in (
                 ("chromium", "firefox", "webkit") if client_name == "browser" else ("android",)
             ):
-                for flow in ("learning", "accessibility"):
+                for flow in ("learning", "accessibility", "experience"):
                     email = f"synthetic-{browser}-{flow}@example.com"
                     password = secrets.token_urlsafe(24)
                     await verified(app.state.identity, client, password, email)

@@ -9,7 +9,7 @@ from sqlalchemy.orm import DeclarativeBase
 
 from norskallstars_backend.config import Settings
 
-SCHEMA_REVISION = "0006_learning_engagement"
+SCHEMA_REVISION = "0007_experience_binding"
 
 
 class Base(DeclarativeBase):

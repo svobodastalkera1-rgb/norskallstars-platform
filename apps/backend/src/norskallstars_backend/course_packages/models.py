@@ -37,6 +37,7 @@ class CourseRelease(Base):
     archive_digest: Mapped[str] = mapped_column(String(64))
     importer_version: Mapped[str] = mapped_column(String(16), default="1.0.0")
     contract_digest: Mapped[str] = mapped_column(String(64))
+    semantic_documents: Mapped[dict[str, str] | None] = mapped_column(JSONB(none_as_null=True))
     release_eligible: Mapped[bool] = mapped_column(Boolean)
     state: Mapped[str] = mapped_column(String(16), default="staged")
     manifest: Mapped[dict[str, Any]] = mapped_column(JSONB)

@@ -82,10 +82,9 @@ class Media:
     ) -> tuple[bytes, str]:
         from norskallstars_backend.course_packages.models import ReleaseAsset
 
-        storage = self.required_storage()
         async with self.database.transaction() as db:
             enrollment = await self.learning.owned(db, actor, enrollment_id)
-            content, _, _ = await self.learning.context(db, enrollment)
+            content, _, _ = await self.learning.context(db, enrollment, actor)
             lesson = self.learning.lesson_document(content, lid)
             if (
                 not self.learning.available(
@@ -104,7 +103,7 @@ class Media:
             asset = await db.get(ReleaseAsset, (enrollment.release_id, aid))
             if asset is None:
                 raise LearningError()
-            raw = await storage.get(asset.object_key)
+            raw = await self.required_storage().get(asset.object_key)
             if len(raw) > 10485760 or hashlib.sha256(raw).hexdigest() != asset.checksum:
                 raise IdentityError(503, "media_unavailable")
             mime = asset.metadata_json["mime_type"]
@@ -140,7 +139,7 @@ class Media:
             enrollment = await db.get(Enrollment, attempt.enrollment_id)
             if enrollment is None:
                 raise LearningError()
-            content, _, _ = await self.learning.context(db, enrollment)
+            content, _, _ = await self.learning.context(db, enrollment, actor)
             lesson = self.learning.lesson_document(content, attempt.lesson_id)
             if data.activity_id not in lesson["activity_refs"]:
                 raise LearningError()
@@ -205,6 +204,11 @@ class Media:
             )
             if record is None:
                 raise LearningError()
+            if not actor.experience_11:
+                attempt = await db.get(Attempt, record.attempt_id)
+                if attempt is None:
+                    raise LearningError()
+                await self.learning.require_release_capability(db, attempt.enrollment_id, actor)
             if record.expires_at <= datetime.now(UTC):
                 raise IdentityError(409, "recording_unavailable")
             if record.object_key:

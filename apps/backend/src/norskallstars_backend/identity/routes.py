@@ -3,7 +3,7 @@
 import json
 import math
 from collections.abc import Callable, Coroutine
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from typing import Annotated, Any, Literal, cast
 from uuid import UUID
 
@@ -80,7 +80,9 @@ async def principal(
         or not 32 <= len(credentials.credentials) <= 512
     ):
         raise IdentityError()
-    return await identity(request).authenticate(credentials.credentials)
+    actor = await identity(request).authenticate(credentials.credentials)
+    advertised = request.headers.getlist("X-NorskAllstars-Experience")
+    return replace(actor, experience_11=advertised == ["experience-1.1"])
 
 
 PrincipalDependency = Annotated[Principal, Depends(principal)]

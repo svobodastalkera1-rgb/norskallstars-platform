@@ -1,0 +1,16 @@
+{
+  "experience": "1.1",
+  "addendum": "1.0.1",
+  "cases": [
+    {"id":"presence","markers":[{},{"episode_start":false}],"expect":"Preserve field presence in API. Neither occurrence resets."},
+    {"id":"reset-independent","markers":[{"episode_start":true},{"content_scope":"practice","episode_start":true},{"content_scope":"canonical","episode_start":true}],"expect":"Reset before each occurrence. The first scope stays absent."},
+    {"id":"scope-isolated","markers":[{"content_scope":"practice"},{}],"expect":"Practice applies only to first occurrence. Neither resets."},
+    {"id":"late-invalid","variants":[{"content_scope":"canonical_episode"},{"content_scope":"standalone_practice"},{"content_scope":"example"},{"content_scope":null},{"episode_start":"true"},{"episode_start":1},{"episode_start":null}],"expect":"Place each variant independently after valid blocks. Reject with zero release, audit or object writes."},
+    {"id":"repeated-activity","markers":[{"content_scope":"practice","episode_start":true},{}],"expect":"Both authored occurrences reference the same activity. Only the first is framed. No inheritance or duplicate interaction or credit."},
+    {"id":"children-and-resources","expect":"Use one synthetic asset in practice and canonical occurrences and a global activity stimulus. Occurrence child projections retain parent context and exact transcript. Shared records and stimuli inherit no scope."},
+    {"id":"legacy-pin","expect":"Import or load a previously accepted 1.0 release with ignored same-name extensions. Preserve the legacy pin and omit semantic markers in projection."},
+    {"id":"immutable-retry","expect":"Identical identity and semantic/ZIP binding retries idempotently. Changing either digest rejects without mutation."},
+    {"id":"delivery-paths","expect":"Exercise capable Web and Android and incapable clients through pinned enrollment, cached/direct lesson/translation/media and replay. Unsupported paths return HTTP 409 client_update_required before dependent bytes, unless a verified preserving fallback is provided."},
+    {"id":"learning-equivalence","expect":"With equivalent pinned policies, compare marked and unmarked input. Grading, mastery, placement, progress, unlocking, replay and persistence match. Reading creates no attempt or credit."}
+  ]
+}

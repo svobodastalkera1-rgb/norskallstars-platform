@@ -1,5 +1,7 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 const nb = {
+  inspectImage: "Se bildet større",
+  closeImage: "Lukk bildet",
   home: "Oversikt",
   courses: "Kurs",
   settings: "Konto",
@@ -68,6 +70,8 @@ const nb = {
     "Oppdateres etter innsending, i hele minutter avrundet ned. Pauser og inaktive faner teller ikke. Eldre forsøk kan mangle tidsdata.",
   noScores: "Ingen vurderte svar ennå",
   replayNote: "Øving endrer ikke tidligere fullføring.",
+  episodeBoundary: "Ny episode",
+  standalonePractice: "Frittstående øving",
   mastery: "Mestring",
   unknown: "Ukjent",
   yes: "Ja",
@@ -105,6 +109,8 @@ const nb = {
     "Sjekk opplysningene og prøv igjen. Ved behov må du logge inn på nytt.",
 };
 const en: typeof nb = {
+  inspectImage: "Inspect image",
+  closeImage: "Close image",
   home: "Dashboard",
   courses: "Courses",
   settings: "Account",
@@ -172,6 +178,8 @@ const en: typeof nb = {
     "Updates after submission, in whole minutes rounded down. Pauses and inactive tabs do not count. Older attempts may have no timing data.",
   noScores: "No scored answers yet",
   replayNote: "Practice does not change previous completion.",
+  episodeBoundary: "New episode",
+  standalonePractice: "Standalone practice",
   mastery: "Mastery",
   unknown: "Unknown",
   yes: "Yes",

@@ -9,7 +9,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from norskallstars_backend.course_packages.archive import BoundaryError
 from norskallstars_backend.course_packages.models import CourseRelease, ReleaseAsset, ReleaseEvent
-from norskallstars_backend.course_packages.validation import contract_root, validate_archive
+from norskallstars_backend.course_packages.validation import (
+    ExperienceBinding,
+    contract_root,
+    validate_archive,
+    validate_experience_markers,
+)
 from norskallstars_backend.database import Database
 from norskallstars_backend.storage import ObjectStorage
 from norskallstars_backend.storage_coordination import storage_lock
@@ -23,10 +28,24 @@ def actor_valid(actor: str, approval: str) -> None:
 
 
 async def import_package(
-    database: Database, storage: ObjectStorage, archive: bytes, *, actor: str, approval: str
+    database: Database,
+    storage: ObjectStorage,
+    archive: bytes,
+    *,
+    actor: str,
+    approval: str,
+    experience_binding: ExperienceBinding | None = None,
 ) -> uuid.UUID:
     actor_valid(actor, approval)
+    archive_digest = hashlib.sha256(archive).hexdigest()
+    semantic_documents = None
+    if experience_binding is not None:
+        semantic_documents = experience_binding.accepted_documents(archive_digest)
     package = await asyncio.to_thread(validate_archive, archive)
+    if semantic_documents is not None:
+        if package.manifest["schema_version"] != "1.0.0":
+            raise BoundaryError("unsupported_schema")
+        validate_experience_markers(package.documents)
     manifest = package.manifest
     course_id, version = manifest["course_id"], manifest["course_version"]
     # Serialize same identity before DB/object changes. No overwrite on conflict.
@@ -42,7 +61,11 @@ async def import_package(
             )
         )
         if existing:
-            if existing.package_digest != package.digest:
+            if (
+                existing.package_digest != package.digest
+                or existing.semantic_documents != semantic_documents
+                or (semantic_documents is not None and existing.archive_digest != archive_digest)
+            ):
                 raise BoundaryError("version_conflict")
             return existing.id
         schema_hash = hashlib.sha256()
@@ -54,7 +77,8 @@ async def import_package(
             schema_version=manifest["schema_version"],
             content_version=manifest["content_version"],
             package_digest=package.digest,
-            archive_digest=hashlib.sha256(archive).hexdigest(),
+            archive_digest=archive_digest,
+            semantic_documents=semantic_documents,
             contract_digest=schema_hash.hexdigest(),
             release_eligible=manifest["release_eligible"],
             manifest=manifest,
@@ -99,6 +123,9 @@ async def _publish(
     release = await session.scalar(
         select(CourseRelease).where(CourseRelease.id == release_id).with_for_update()
     )
+    if release is not None and release.semantic_documents is not None:
+        # Keep new releases staged until compatible delivery is implemented.
+        raise BoundaryError("semantic_delivery_unavailable")
     if not release or not release.release_eligible:
         raise BoundaryError("release_ineligible")
     if release.documents["course.json"].get("metadata", {}).get("fixture"):

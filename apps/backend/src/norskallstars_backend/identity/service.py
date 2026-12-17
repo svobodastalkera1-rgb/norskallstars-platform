@@ -44,6 +44,7 @@ class IdentityError(Exception):
 class Principal:
     account_id: UUID
     session_id: UUID
+    experience_11: bool = False
 
 
 @dataclass(frozen=True)

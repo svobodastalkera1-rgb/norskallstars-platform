@@ -56,6 +56,7 @@ export class Api {
       redirect: "error",
       headers: {
         "X-NorskAllstars-Client": "web",
+        "X-NorskAllstars-Experience": "experience-1.1",
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
